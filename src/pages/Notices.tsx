@@ -5,6 +5,7 @@ import { toKoreanError } from '../lib/supabase'
 import { markNoticeRead, noticeDate, useNotices, type NoticeView } from '../lib/useNotices'
 import { useStore } from '../store/StoreProvider'
 import { EmptyState, Skeleton } from '../components/States'
+import NoticePhotos from '../components/NoticePhotos'
 
 /** ⑧ 공지사항: 알바는 필독 카드 + '확인했어요', 점주는 작성과 확인 현황 */
 export default function Notices() {
@@ -41,6 +42,7 @@ export default function Notices() {
           </div>
           <h2 className="notice-title">{n.title}</h2>
           {n.body && <p className="notice-body">{n.body}</p>}
+          <NoticePhotos paths={n.images} />
           <button className="btn btn-primary btn-block" onClick={() => confirm(n)}>확인했어요</button>
           <p className="hint center">확인 {n.readCount}/{n.targetCount}명</p>
         </section>
@@ -64,6 +66,7 @@ export default function Notices() {
               </div>
               <p className="list-meta">
                 {noticeDate(n.created_at)}
+                {n.images.length > 0 && <> · 📷 {n.images.length}장</>}
                 {n.is_required && (isOwner
                   ? <> · 확인 {n.readCount}/{n.targetCount}명{n.readCount < n.targetCount && <span className="text-warn"> · 미확인 {n.targetCount - n.readCount}명</span>}</>
                   : <> · 확인함</>)}

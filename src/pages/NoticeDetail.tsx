@@ -7,6 +7,8 @@ import { markNoticeRead, NOTICE_SELECT, noticeDate, type Notice } from '../lib/u
 import { useAuth } from '../auth/AuthProvider'
 import { useStore } from '../store/StoreProvider'
 import { Skeleton } from '../components/States'
+import NoticePhotos from '../components/NoticePhotos'
+import { removeNoticeImages } from '../lib/noticeImages'
 
 /** 공지 상세: 알바는 '확인했어요', 점주는 확인한 사람·안 한 사람 */
 export default function NoticeDetail() {
@@ -47,9 +49,10 @@ export default function NoticeDetail() {
   }
 
   const remove = async () => {
-    if (!window.confirm('이 공지를 삭제할까요? 확인 기록도 함께 지워져요.')) return
+    if (!window.confirm('이 공지를 삭제할까요? 확인 기록과 사진도 함께 지워져요.')) return
     const { error } = await supabase.from('notices').delete().eq('id', notice.id)
     if (error) return setError(toKoreanError(error.message))
+    await removeNoticeImages(notice.images)
     navigate('/notices', { replace: true })
   }
 
@@ -64,6 +67,7 @@ export default function NoticeDetail() {
         </div>
         <h1 className="notice-title">{notice.title}</h1>
         {notice.body && <p className="notice-body">{notice.body}</p>}
+        <NoticePhotos paths={notice.images} />
         {!isOwner && notice.is_required && (
           readByMe
             ? <p className="alert alert-info">확인했어요 · {formatDateTime(readAt.get(session!.user.id)!)}</p>

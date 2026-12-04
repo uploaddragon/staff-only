@@ -8,6 +8,8 @@ export type Notice = {
   title: string
   body: string
   is_required: boolean
+  /** 사진 경로 (비공개 저장소 notice-images) */
+  images: string[]
   created_at: string
   author: { display_name: string } | null
   /** 알바에게는 본인 기록만, 점주에게는 전체 기록이 와요 (RLS) */
@@ -22,7 +24,7 @@ export type NoticeView = Notice & {
 
 // 공지↔프로필 연결이 두 갈래(작성자, 확인 기록)라 작성자 쪽 외래키를 직접 지정해요
 export const NOTICE_SELECT =
-  'id, store_id, title, body, is_required, created_at, author:profiles!notices_author_id_fkey(display_name), notice_reads(user_id, read_at)'
+  'id, store_id, title, body, is_required, images, created_at, author:profiles!notices_author_id_fkey(display_name), notice_reads(user_id, read_at)'
 
 /** 매장 공지 목록 + 내 확인 여부 + 확인 인원 */
 export function useNotices(storeId: string | undefined) {

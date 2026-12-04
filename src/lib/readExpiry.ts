@@ -1,22 +1,10 @@
 import { addDays, todaySeoul } from './dates'
+import { toJpegBase64 } from './image'
 import { supabase } from './supabase'
 
 export type ReadExpiryResult = { ok: true; iso: string; raw: string } | { ok: false; message: string }
 
 const MAX_SIDE = 1280 // 글자는 충분히 읽히고 전송은 가볍게
-
-/** 사진을 긴 변 1280px JPEG로 줄여 base64로 바꿔요 (폰 사진은 수 MB라 그대로 보내면 느려요) */
-async function toJpegBase64(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
-  return dataUrl.slice(dataUrl.indexOf(',') + 1)
-}
 
 /**
  * 사진에서 유통기한을 읽어요 (서버 함수 read-expiry → Claude).
@@ -25,7 +13,7 @@ async function toJpegBase64(file: File): Promise<string> {
 export async function readExpiryFromPhoto(file: File): Promise<ReadExpiryResult> {
   let image: string
   try {
-    image = await toJpegBase64(file)
+    image = await toJpegBase64(file, MAX_SIDE)
   } catch {
     return { ok: false, message: '사진을 열지 못했어요. 다시 찍어 주세요.' }
   }
