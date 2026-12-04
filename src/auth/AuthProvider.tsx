@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { resetIntro } from '../lib/intro'
+import { clearPushOnSignOut } from '../lib/push'
 
 /** user_type: 가입 후 고른 점주/알바 (첫 화면 안내용). 아직 안 골랐으면 null */
 export type Profile = { id: string; display_name: string; user_type: 'owner' | 'staff' | null }
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     resetIntro()
+    await clearPushOnSignOut() // 이 기기로 다른 사람의 알림이 오지 않게
     await supabase.auth.signOut()
   }
 

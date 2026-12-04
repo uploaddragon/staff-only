@@ -7,13 +7,16 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['brand/logo.svg', 'brand/logo-inverse.svg', 'apple-touch-icon.png'],
+      includeAssets: ['brand/logo.svg', 'brand/logo-inverse.svg', 'apple-touch-icon.png', 'badge-96.png'],
       manifest: {
         name: '스태프온리',
         short_name: '스태프온리',
         description: '매장 직원 전용 유통기한·공지 앱',
         lang: 'ko',
+        // 안드로이드 앱(TWA)·설치 앱을 구분하는 고유 이름
+        id: '/',
         start_url: '/',
+        scope: '/',
         display: 'standalone',
         // 브랜드: 검정 + 라임 (앱을 켤 때 검정 바탕에 로고가 떠요)
         background_color: '#111111',
@@ -25,6 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // 알림 받기·누르기 처리 (public/push-sw.js)
+        importScripts: ['push-sw.js'],
         // 글꼴 조각(92개)은 미리 받지 않고, 쓰일 때 받아서 저장해 둬요
         globIgnores: ['**/*.woff2'],
         runtimeCaching: [

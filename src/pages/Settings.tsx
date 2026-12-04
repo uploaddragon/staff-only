@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { WEEK_DAYS } from '../lib/days'
 import { emailRedirectTo, linkProvider, supabase, toKoreanError, type OAuthProvider } from '../lib/supabase'
 import { useStore } from '../store/StoreProvider'
+import NotificationSettings from '../components/NotificationSettings'
 
 const PROVIDER_LABEL: Record<string, string> = { email: '이메일', google: '구글', kakao: '카카오', guest: '게스트' }
 
@@ -65,6 +66,8 @@ export default function Settings() {
           {!isOwner && <WorkDays key={active.store_id} storeId={active.store_id} initial={active.work_days} onSaved={refresh} />}
         </section>
       )}
+
+      <NotificationSettings />
 
       {approved.length > 1 && (
         <section className="card">

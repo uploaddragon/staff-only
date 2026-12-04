@@ -53,6 +53,14 @@
 - 필독 공지는 알바가 **확인했어요**를 누를 때까지 홈 배너와 공지 탭 알림 점으로 남아요.
 - 점주는 확인한 사람과 아직 안 본 사람을 볼 수 있어요. 알바에게는 확인 인원 숫자만 보여요.
 
+### 알림
+- **근무일 아침 알림:** 정한 시각(오전 5시~낮 12시, 30분 단위)에 "오늘 뺄 상품 3개 · 안 읽은 필독 공지 1건"처럼 알려줘요.
+  - 근무 요일을 정한 알바는 근무일에만 받아요. 점주나 근무 요일이 없는 사람은 매일 받아요.
+  - 알려줄 게 없으면 보내지 않아요.
+- **필독 공지 알림:** 점주가 필독 공지를 올리는 순간 그 매장 멤버에게 가요.
+- 설정에서 기기마다 켜고 끄고, 테스트 알림도 보낼 수 있어요. 로그아웃하면 그 기기 알림은 꺼져요.
+- 아이폰은 홈 화면에 추가한 앱에서만 받을 수 있어요(iOS 16.4 이상).
+
 ### 점주 관리 화면
 한 화면에서 볼 수 있는 것:
 - 담당자 없는 매대 경고
@@ -101,11 +109,12 @@
 |---|---|
 | 웹 | React 19 · Vite · TypeScript · React Router |
 | PWA | vite-plugin-pwa (manifest + service worker, 홈 화면 설치) |
-| 백엔드 | Supabase: Auth · Postgres · Row Level Security · RPC · Storage · Edge Functions(Deno) |
+| 백엔드 | Supabase: Auth · Postgres · Row Level Security · RPC · Storage · Edge Functions(Deno) · pg_cron · pg_net · Vault |
+| 알림 | Web Push (VAPID). 암호화(RFC 8291)를 Web Crypto로 직접 구현 |
 | 글자 인식 | Google Cloud Vision API (TEXT_DETECTION, 무료 구간) |
 | 메일 | Supabase Auth 메일 + 한국어 템플릿 (`supabase/email-templates/`) |
 | 배포 | GitHub → Vercel (push하면 자동 배포) |
-| 네이티브 (예정) | Capacitor로 안드로이드 APK |
+| 안드로이드 앱 | PWA를 감싼 TWA(Trusted Web Activity), PWABuilder로 생성 |
 
 ## 보안 설계
 - **모든 테이블에 RLS를 켰어요.** 같은 매장의 승인된 멤버만 그 매장 데이터를 읽을 수 있어요.
@@ -122,6 +131,10 @@
 - **사진 인식 서버 함수**
   - 로그인한 사용자만 부를 수 있어요.
   - 횟수 제한을 넘으면 Vision을 부르지 않아서 요금이 생기지 않아요.
+- **알림**
+  - 구독 정보는 본인만 볼 수 있어요. 저장과 삭제는 DB 함수로만 해요.
+  - 보낼 내용은 DB가 계산해서 서버 함수(`send-push`)로 넘겨요. 서버 함수는 DB만 아는 비밀값을 확인한 뒤에만 보내요.
+  - 함수 주소와 비밀값은 Vault(암호화 저장소)에 있어요. VAPID 비밀 키는 Edge Function 비밀값에만 있어요.
 - **키 관리**
   - 클라이언트에는 Supabase URL과 anon(publishable) key만 둬요. `service_role` key는 쓰지 않아요.
   - 외부 API 키는 Edge Function 비밀값에만 둬요.
@@ -138,7 +151,7 @@ src/
   pages/         화면 (홈, 매대, 처리, 히스토리, 공지, 관리, 설정, 체험 매장 …)
 supabase/
   migrations/    DB 스키마 SQL (0001 → 0009 순서대로 적용)
-  functions/     Edge Function: read-expiry (사진 → 유통기한)
+  functions/     Edge Function: read-expiry (사진 → 유통기한), send-push (알림 보내기)
   email-templates/  한국어 인증 메일 템플릿
 docs/
   BACKLOG.md     나중에 할 일
@@ -182,6 +195,7 @@ Supabase **SQL Editor**에서 `supabase/migrations/`의 파일을 **번호 순�
 | `0007_sold.sql` | 처리 종류에 "판매 완료" 추가 |
 | `0008_read_expiry_quota.sql` | 사진 인식 사용 횟수 제한 |
 | `0009_notice_images.sql` | 공지 사진 칸, 비공개 저장소와 권한 |
+| `0010_push.sql` | 알림 구독·설정, 아침 알림 계산, 필독 공지 트리거, 30분마다 도는 예약 작업 |
 
 ### 5. 실행
 
@@ -203,6 +217,14 @@ http://localhost:5173 에서 열려요.
    - CLI: `supabase functions deploy read-expiry`
    - 또는 대시보드 편집기에서 붙여 넣어도 돼요.
 
+### 알림 (선택)
+1. VAPID 키와 비밀값을 만들어요. 공개 키는 `src/lib/push.ts`의 `VAPID_PUBLIC_KEY`에 넣어요.
+2. Supabase **Edge Functions → Secrets**에 `PUSH_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`를 넣어요.
+3. `supabase/functions/send-push/`의 `index.ts`와 `webpush.ts`로 `send-push` 함수를 배포하고, **JWT 확인(Verify JWT)을 꺼요.** DB가 비밀값으로 부르기 때문이에요.
+4. SQL Editor에서 `0010_push.sql`을 실행해요.
+5. Vault에 함수 주소(`push_function_url`), 비밀값(`push_secret`), 공개 키(`push_api_key`)를 넣어요(`vault.create_secret`).
+6. 앱의 설정 → 알림 → **이 기기에서 알림 받기** → **테스트 알림**으로 확인해요.
+
 ### 소셜 로그인 (선택)
 1. Supabase **Authentication → URL Configuration**에서 Site URL과 Redirect URLs에 앱 주소를 등록해요.
 2. **Sign In / Providers**에서 Google과 Kakao를 켜요.
@@ -221,7 +243,7 @@ http://localhost:5173 에서 열려요.
 - [x] 추가: 서비스 소개, 이메일 인증, 체험 매장 안내, 판매 완료 처리
 - [x] 추가: 사진으로 유통기한 읽기, 매대 검색·정렬, 공지 사진
 - [x] 폰에서 PWA 설치, 사진 인식, 새 계정 전체 흐름 점검
-- [ ] 7단계: 근무일 아침 알림 ("오늘 뺄 상품 N개 · 필독 공지 N건")
-- [ ] 8단계: Capacitor 안드로이드 APK (사진 인식을 기기 안의 무료 OCR로 바꿀 수 있어요)
+- [x] 7단계: 근무일 아침 알림, 필독 공지 알림 (Web Push)
+- [ ] 8단계: 안드로이드 앱 (PWABuilder로 TWA 만들기)
 
 나중에 할 기능(위치 기반 근처 매장, 근무 일정표, 대타 요청 등)은 [docs/BACKLOG.md](docs/BACKLOG.md)에 정리했어요.
