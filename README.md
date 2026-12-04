@@ -225,5 +225,3 @@ http://localhost:5173 에서 열려요.
 - [ ] 8단계: Capacitor 안드로이드 APK (사진 인식을 기기 안의 무료 OCR로 바꿀 수 있어요)
 
 나중에 할 기능(위치 기반 근처 매장, 근무 일정표, 대타 요청 등)은 [docs/BACKLOG.md](docs/BACKLOG.md)에 정리했어요.
-
-5분 시연 순서와 준비물은 [docs/DEMO.md](docs/DEMO.md)에 있어요.
