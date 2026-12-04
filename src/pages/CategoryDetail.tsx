@@ -2,13 +2,20 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ddayLabel, formatShort, isImminent, todaySeoul } from '../lib/dates'
 import { supabase, toKoreanError } from '../lib/supabase'
-import { sortProducts } from '../lib/types'
+import { matchesName, sortProducts, type ProductSort } from '../lib/types'
 import { useCategory } from '../lib/useCategory'
 import { addZone, nextZoneName } from '../lib/zones'
 import { useStore } from '../store/StoreProvider'
 import { PageLoading } from '../components/States'
+import Icon from '../components/Icon'
 
-/** ② 매대 상세: 구역 탭, 유통기한 빠른 순 목록, 임박 강조 */
+const SORT_KEY = 'staffonly.productSort'
+const SORTS: { value: ProductSort; label: string }[] = [
+  { value: 'expiry', label: '기한순' },
+  { value: 'created', label: '등록순' },
+]
+
+/** ② 매대 상세: 구역 탭, 이름 검색, 기한순·등록순 정렬, 임박 강조 */
 export default function CategoryDetail() {
   const { categoryId } = useParams()
   const navigate = useNavigate()
@@ -17,13 +24,22 @@ export default function CategoryDetail() {
   const [zoneFilter, setZoneFilter] = useState<string>('all')
   const [zoneError, setZoneError] = useState('')
   const [addingZone, setAddingZone] = useState(false)
+  const [query, setQuery] = useState('')
+  // 정렬 방식은 기기에 기억해 둬요 (다음에 들어와도 그대로)
+  const [sortBy, setSortBy] = useState<ProductSort>(() => (localStorage.getItem(SORT_KEY) === 'created' ? 'created' : 'expiry'))
+  const changeSort = (v: ProductSort) => {
+    setSortBy(v)
+    localStorage.setItem(SORT_KEY, v)
+  }
 
   if (!loaded) return <PageLoading />
   if (!category) return <main className="page"><p className="alert alert-error">{error}</p></main>
 
   const today = todaySeoul()
   const zoneName = (id: string) => zones.find((z) => z.id === id)?.name ?? ''
-  const shown = sortProducts(zoneFilter === 'all' ? products : products.filter((p) => p.zone_id === zoneFilter))
+  const inZone = zoneFilter === 'all' ? products : products.filter((p) => p.zone_id === zoneFilter)
+  const searching = query.trim() !== ''
+  const shown = sortProducts(searching ? inZone.filter((p) => matchesName(p.name, query)) : inZone, sortBy)
   const imminentCount = products.filter((p) => p.earliest_expiry && isImminent(p.earliest_expiry, category.warn_days, today)).length
   const zonesDone = zones.filter((z) => z.setup_done).length
   const setupIncomplete = zones.length > 0 && zonesDone < zones.length
@@ -83,9 +99,26 @@ export default function CategoryDetail() {
         <p className="alert alert-error">임박 상품 {imminentCount}개 · 할인 스티커를 붙이고 빼 주세요</p>
       )}
 
+      {products.length > 0 && (
+        <div className="list-tools">
+          <label className="search">
+            <Icon name="search" size={18} />
+            <span className="sr-only">상품 이름으로 찾기</span>
+            <input className="input" type="search" placeholder="상품 이름으로 찾기" enterKeyHint="search"
+              value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <div className="sort-toggle" role="group" aria-label="정렬">
+            {SORTS.map((o) => (
+              <button key={o.value} type="button" aria-pressed={sortBy === o.value} className={sortBy === o.value ? 'on' : ''}
+                onClick={() => changeSort(o.value)}>{o.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <section className="card card-list">
         {shown.length === 0 ? (
-          <p className="empty">등록된 상품이 없어요.</p>
+          <p className="empty">{searching ? `"${query.trim()}" 상품이 없어요.` : '등록된 상품이 없어요.'}</p>
         ) : (
           shown.map((p) => {
             const imminent = !!p.earliest_expiry && isImminent(p.earliest_expiry, category.warn_days, today)

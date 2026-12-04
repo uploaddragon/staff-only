@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import type { Membership } from '../store/StoreProvider'
 import { addDays, isDueToday, isImminent, todaySeoul, warnDateOf } from './dates'
 import { supabase, toKoreanError } from './supabase'
-import { CATEGORY_SELECT, sortProducts, type Category, type Product } from './types'
+import { CATEGORY_SELECT, PRODUCT_SELECT, sortProducts, type Category, type Product } from './types'
 
 export type DueItem = { product: Product; category: Category; zoneName: string }
 
@@ -58,7 +58,7 @@ export function useTodayList(store: Membership) {
 
     const [c, p, z, l] = await Promise.all([
       supabase.from('categories').select(CATEGORY_SELECT).eq('store_id', storeId).order('created_at'),
-      supabase.from('products').select('id, category_id, zone_id, name, earliest_expiry, out_of_stock, memo, updated_at').eq('store_id', storeId),
+      supabase.from('products').select(PRODUCT_SELECT).eq('store_id', storeId),
       supabase.from('zones').select('id, name, category_id, setup_done').eq('store_id', storeId),
       logs,
     ])

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthProvider'
+import Icon from '../components/Icon'
 import NoStore from '../components/NoStore'
-import { isImminent } from '../lib/dates'
+import { ddayLabel, formatShort, isImminent, todaySeoul } from '../lib/dates'
 import { supabase, toKoreanError } from '../lib/supabase'
-import { CATEGORY_SELECT, type Category } from '../lib/types'
+import { CATEGORY_SELECT, matchesName, PRODUCT_SELECT, sortProducts, type Category, type Product } from '../lib/types'
 import { useStore } from '../store/StoreProvider'
 import { EmptyState, Skeleton } from '../components/States'
 
@@ -11,8 +13,16 @@ type Summary = { total: number; imminent: number; zonesDone: number; zones: numb
 
 export default function Shelf() {
   const { active, isOwner } = useStore()
+  const { session } = useAuth()
+  const navigate = useNavigate()
   const storeId = active?.store_id
   const [categories, setCategories] = useState<Category[] | null>(null)
+  const [products, setProducts] = useState<Product[]>([])
+  const [zoneNames, setZoneNames] = useState<Record<string, string>>({})
+  // 검색어는 주소(?q=)에 둬요: 상품을 열었다가 뒤로 와도 검색 결과가 그대로 남아요
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
   const [summary, setSummary] = useState<Record<string, Summary>>({})
   const [error, setError] = useState('')
 
@@ -21,8 +31,8 @@ export default function Shelf() {
     ;(async () => {
       const [cats, prods, zones] = await Promise.all([
         supabase.from('categories').select(CATEGORY_SELECT).eq('store_id', storeId).order('created_at'),
-        supabase.from('products').select('category_id, earliest_expiry').eq('store_id', storeId),
-        supabase.from('zones').select('category_id, setup_done').eq('store_id', storeId),
+        supabase.from('products').select(PRODUCT_SELECT).eq('store_id', storeId),
+        supabase.from('zones').select('id, name, category_id, setup_done').eq('store_id', storeId),
       ])
       const err = cats.error ?? prods.error ?? zones.error
       if (err) return setError(toKoreanError(err.message))
@@ -42,6 +52,8 @@ export default function Shelf() {
       }
       setCategories(list)
       setSummary(s)
+      setProducts((prods.data ?? []) as Product[])
+      setZoneNames(Object.fromEntries((zones.data ?? []).map((z) => [z.id, z.name])))
     })()
   }, [storeId])
 
@@ -52,6 +64,17 @@ export default function Shelf() {
         <NoStore />
       </main>
     )
+  }
+
+  const today = todaySeoul()
+  const searching = query.trim() !== ''
+  const results = searching ? sortProducts(products.filter((p) => matchesName(p.name, query))) : []
+  const categoryOf = (id: string) => categories?.find((c) => c.id === id)
+  // 고칠 수 있는 사람(점주·그 매대 담당자)은 상품 수정으로, 아니면 그 매대로 가요
+  const openProduct = (p: Product) => {
+    const c = categoryOf(p.category_id)
+    const canEdit = isOwner || c?.assignee_id === session?.user.id
+    navigate(canEdit ? `/shelf/${p.category_id}/products/${p.id}` : `/shelf/${p.category_id}`)
   }
 
   return (
@@ -70,7 +93,47 @@ export default function Shelf() {
           action={isOwner && <Link className="btn btn-primary btn-sm btn-link" to="/shelf/new">매대 만들기</Link>} />
       )}
 
-      {categories?.map((c) => {
+      {products.length > 0 && (
+        <label className="search">
+          <Icon name="search" size={18} />
+          <span className="sr-only">매장 전체에서 상품 찾기</span>
+          <input className="input" type="search" placeholder="상품 이름으로 찾기 (예: 신라면)" enterKeyHint="search"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+      )}
+
+      {searching && (
+        <section className="card card-list" aria-live="polite">
+          {results.length === 0 ? (
+            <p className="empty">"{query.trim()}" 상품이 없어요.</p>
+          ) : (
+            results.map((p) => {
+              const c = categoryOf(p.category_id)
+              const imminent = !!p.earliest_expiry && !!c && isImminent(p.earliest_expiry, c.warn_days, today)
+              return (
+                <button key={p.id} className={`product-row${imminent ? ' imminent' : ''}${p.out_of_stock ? ' soldout' : ''}`}
+                  onClick={() => openProduct(p)}>
+                  <span className="zone-chip">{zoneNames[p.zone_id] ?? ''}</span>
+                  <span className="product-name">
+                    {p.name}
+                    <span className="search-meta">{c?.name ?? ''}</span>
+                  </span>
+                  {p.earliest_expiry ? (
+                    <span className="product-date">
+                      <span>{formatShort(p.earliest_expiry)}</span>
+                      <span className="dday">{ddayLabel(p.earliest_expiry, today)}</span>
+                    </span>
+                  ) : (
+                    <span className="product-date muted">재고 없음</span>
+                  )}
+                </button>
+              )
+            })
+          )}
+        </section>
+      )}
+
+      {!searching && categories?.map((c) => {
         const s = summary[c.id]
         const setupInProgress = s && s.zones > 0 && s.zonesDone < s.zones
         return (

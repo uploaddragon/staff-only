@@ -864,3 +864,14 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .photo-check { margin-top: 6px; font-size: var(--text-sm); }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--color-border); border-top-color: var(--color-primary); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* ── 매대 상세: 검색 + 정렬 ─────────────────── */
+.list-tools { display: flex; gap: var(--space-2); align-items: stretch; }
+.list-tools .search { flex: 1; min-width: 0; }
+.sort-toggle { display: flex; flex: 0 0 auto; padding: 3px; border-radius: 12px; background: var(--color-border); }
+.sort-toggle button {
+  border: none; background: transparent; border-radius: 9px; padding: 0 10px; min-height: 42px;
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-text-sub); cursor: pointer; white-space: nowrap;
+}
+.sort-toggle button.on { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+/* 매대 탭: 매장 전체 상품 검색 결과 */
+.search-meta { display: block; font-size: var(--text-sm); color: var(--color-text-sub); font-weight: 500; margin-top: 2px; }
