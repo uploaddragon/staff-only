@@ -230,6 +230,7 @@ http://localhost:5173 에서 열려요.
 2. 패키지의 `assetlinks.json`을 `public/.well-known/assetlinks.json`에 넣고 배포해요. 이게 있어야 앱이 주소창 없이 열려요.
 3. `.apk`를 폰에 설치해요. 서명 파일(`signing.keystore`)과 비밀번호는 Git에 올리지 말고 따로 보관해요.
 4. 앱 화면은 웹과 같은 코드라서, 웹을 배포하면 앱도 바로 새 버전이 돼요.
+5. **폰의 기본 브라우저가 크롬이어야 해요.** TWA는 기본 브라우저 안에서 돌아가요. 삼성 인터넷이면 알림 권한이 브라우저 창으로 뜨고 등록이 멈춰요(강제 다크 모드도 적용돼요). 기본 브라우저를 바꾼 뒤에는 앱을 다시 설치해요.
 
 ### 소셜 로그인 (선택)
 1. Supabase **Authentication → URL Configuration**에서 Site URL과 Redirect URLs에 앱 주소를 등록해요.
