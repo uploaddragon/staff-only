@@ -37,17 +37,35 @@ function keyBytes(b64url: string) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
+/** 브라우저에 따라 응답이 오지 않는 경우가 있어서, 정해진 시간이 지나면 멈춰요 */
+function withTimeout<T>(promise: Promise<T>, ms: number, step: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`timeout:${step}`)), ms)),
+  ])
+}
+
+/** 권한 묻기: 예전 방식(콜백)만 지원하는 브라우저도 있어요 */
+function askPermission(): Promise<NotificationPermission> {
+  return new Promise((resolve) => {
+    const result = Notification.requestPermission(resolve)
+    if (result && typeof result.then === 'function') result.then(resolve)
+  })
+}
+
 /** 알림 켜기: 권한 묻기 → 구독 → 서버에 저장. 실패하면 한국어 안내를 돌려줘요 */
 export async function enablePush(): Promise<string | null> {
   if (!supported()) return '이 브라우저에서는 알림을 받을 수 없어요.'
-  const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return '알림 권한을 허용해야 받을 수 있어요.'
-  const reg = await registration()
-  if (!reg) return '앱을 새로고침한 뒤 다시 시도해 주세요.'
   try {
+    const permission = await withTimeout(askPermission(), 60_000, 'permission')
+    if (permission !== 'granted') return '알림 권한을 허용해야 받을 수 있어요.'
+    const reg = await withTimeout(registration(), 10_000, 'worker')
+    if (!reg) return '앱을 새로고침한 뒤 다시 시도해 주세요.'
     const sub =
       (await reg.pushManager.getSubscription()) ??
-      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
+      (await withTimeout(
+        reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }),
+        20_000, 'subscribe'))
     const json = sub.toJSON()
     const { error } = await supabase.rpc('save_push_subscription', {
       p_endpoint: sub.endpoint,
@@ -56,8 +74,13 @@ export async function enablePush(): Promise<string | null> {
     })
     if (error) return '알림을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
     return null
-  } catch {
-    return '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.'
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg === 'timeout:permission') return '알림 권한 응답이 오지 않았어요. 다시 눌러 주세요.'
+    if (msg.startsWith('timeout:')) {
+      return '이 브라우저에서 알림 등록이 멈췄어요. 폰의 기본 브라우저를 크롬으로 바꾼 뒤 다시 시도해 주세요.'
+    }
+    return `알림을 켜지 못했어요. (${msg.slice(0, 80)})`
   }
 }
 

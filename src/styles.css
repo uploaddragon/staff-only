@@ -1,5 +1,6 @@
 /* ── 디자인 토큰 ───────────────────────────── */
 :root {
+  color-scheme: only light; /* 브라우저 강제 다크 모드 끄기 */
   --color-bg: #f6f7f9;
   --color-surface: #ffffff;
   --color-text: #111827;
