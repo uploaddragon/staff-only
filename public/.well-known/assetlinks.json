@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.staff_only_eight.twa",
+      "sha256_cert_fingerprints": ["1D:37:D2:5E:33:64:1F:0A:62:AC:1F:71:E1:11:DC:0A:8E:25:16:B7:81:F9:3B:A1:AF:C1:05:51:72:71:38:0F"]
+    }
+  }
+]

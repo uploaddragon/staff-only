@@ -225,6 +225,12 @@ http://localhost:5173 에서 열려요.
 5. Vault에 함수 주소(`push_function_url`), 비밀값(`push_secret`), 공개 키(`push_api_key`)를 넣어요(`vault.create_secret`).
 6. 앱의 설정 → 알림 → **이 기기에서 알림 받기** → **테스트 알림**으로 확인해요.
 
+### 안드로이드 앱 (TWA)
+1. [PWABuilder](https://www.pwabuilder.com)에 배포 주소를 넣고 **Package For Stores → Android**로 패키지를 받아요.
+2. 패키지의 `assetlinks.json`을 `public/.well-known/assetlinks.json`에 넣고 배포해요. 이게 있어야 앱이 주소창 없이 열려요.
+3. `.apk`를 폰에 설치해요. 서명 파일(`signing.keystore`)과 비밀번호는 Git에 올리지 말고 따로 보관해요.
+4. 앱 화면은 웹과 같은 코드라서, 웹을 배포하면 앱도 바로 새 버전이 돼요.
+
 ### 소셜 로그인 (선택)
 1. Supabase **Authentication → URL Configuration**에서 Site URL과 Redirect URLs에 앱 주소를 등록해요.
 2. **Sign In / Providers**에서 Google과 Kakao를 켜요.
@@ -244,6 +250,6 @@ http://localhost:5173 에서 열려요.
 - [x] 추가: 사진으로 유통기한 읽기, 매대 검색·정렬, 공지 사진
 - [x] 폰에서 PWA 설치, 사진 인식, 새 계정 전체 흐름 점검
 - [x] 7단계: 근무일 아침 알림, 필독 공지 알림 (Web Push)
-- [ ] 8단계: 안드로이드 앱 (PWABuilder로 TWA 만들기)
+- [x] 8단계: 안드로이드 앱 (PWABuilder로 만든 TWA, 패키지 `app.vercel.staff_only_eight.twa`)
 
 나중에 할 기능(위치 기반 근처 매장, 근무 일정표, 대타 요청 등)은 [docs/BACKLOG.md](docs/BACKLOG.md)에 정리했어요.
