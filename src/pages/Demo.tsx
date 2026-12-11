@@ -18,15 +18,20 @@ import { ProgressRing, Stat } from './Home'
 type Role = 'owner' | 'staff'
 /** 체험 화면 상태: 단계마다 정해 두고, 이전·다음으로 오가도 화면이 맞게 바뀌어요 */
 type DemoState = {
-  view: 'home' | 'process'
+  view: 'home' | 'process' | 'shelf' | 'notices' | 'settings'
   picked?: boolean // "빼두기 완료"를 골랐나
   dateFilled?: boolean // 다음 날짜를 넣었나
   processed?: boolean // 처리 완료했나 (홈에서 신라면이 빠지고 완료 알림)
+  confirmed?: boolean // 필독 공지를 확인했나
 }
 type DemoStep = Omit<TourStep, 'onEnter'> & { state: DemoState }
 
 const HOME: DemoState = { view: 'home' }
 const DONE: DemoState = { view: 'home', processed: true }
+const SHELF: DemoState = { view: 'shelf', processed: true }
+const NOTICES: DemoState = { view: 'notices', processed: true }
+const SETTINGS: DemoState = { view: 'settings', processed: true, confirmed: true }
+const tabTap = (tab: string, label: string) => ({ target: `tab-${tab}`, tap: { target: `tab-${tab}`, label: `아래 ${label} 눌러 보세요` } })
 
 const WEEK = '일월화수목금토'
 const shortDay = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}(${WEEK[weekdayOf(iso)]})`
@@ -42,10 +47,20 @@ const STAFF_STEPS: DemoStep[] = [
   { state: { view: 'process', picked: true, dateFilled: true }, target: 'submit', title: '처리 완료!', desc: '이걸로 끝이에요. 15초면 돼요.',
     tap: { target: 'submit', label: '"처리 완료"를 눌러 보세요' } },
   { state: DONE, target: 'done-toast', title: '처리했어요', desc: '오늘 처리한 개수가 올라가고 목록에서 빠져요. 잘못 눌렀으면 "되돌리기"로 바로 취소할 수 있어요.' },
-  { state: DONE, target: 'history', title: '처리 히스토리', desc: '누가 언제 어떤 상품을 처리했는지 남아서 인수인계가 쉬워요.' },
-  { state: DONE, target: 'tab-shelf', title: '매대', desc: '담당 매대의 상품과 날짜를 전부 보고, 이름으로 찾고, 새로 들어온 상품을 등록해요.' },
-  { state: DONE, target: 'tab-notices', title: '공지', desc: '필독 공지는 "확인했어요"를 누를 때까지 홈 위쪽에 남아요. 알림을 켜 두면 올라오자마자 알려줘요.' },
-  { state: DONE, target: 'tab-settings', title: '근무 요일 · 알림', desc: '설정에서 근무 요일을 정하면 쉬는 날 임박하는 상품도 그 전 출근일에 미리 보여주고, 근무일 아침에 알림도 보내요. 이제 초대코드로 진짜 매장에 들어가 볼까요?' },
+
+  { state: DONE, ...tabTap('shelf', '"매대"를'), title: '매대', desc: '담당 매대의 상품과 날짜를 전부 볼 수 있어요. 들어가 볼게요.' },
+  { state: SHELF, target: 'shelf-list', title: '구역별 상품', desc: '매대는 A~D 같은 구역으로 나뉘어 있어요. 구역을 누르면 그 구역 상품만 보여요. 빨간 글씨는 임박한 상품이에요.' },
+  { state: SHELF, target: 'shelf-tools', title: '찾기 · 정렬', desc: '상품 이름으로 찾고, 유통기한이 빠른 순이나 등록한 순으로 정렬해요. 매대 첫 화면에서는 매장 전체에서 찾을 수 있어요.' },
+  { state: SHELF, target: 'shelf-register', title: '상품 등록', desc: '새로 들어온 상품은 이름과 가장 빠른 날짜 6자리로 등록해요. 포장의 날짜를 카메라로 찍으면 자동으로 읽어요.' },
+
+  { state: SHELF, ...tabTap('notices', '"공지"를'), title: '공지', desc: '점주가 올린 공지를 봐요. 들어가 볼게요.' },
+  { state: NOTICES, target: 'notice-required', title: '필독 공지', desc: '필독 공지는 "확인했어요"를 누를 때까지 홈 위쪽에 남아요. 점주는 누가 확인했는지 볼 수 있어요.',
+    tap: { target: 'notice-confirm', label: '"확인했어요"를 눌러 보세요' } },
+  { state: { ...NOTICES, confirmed: true }, target: 'notice-list', title: '지난 공지', desc: '확인한 공지는 아래 목록으로 내려가요. 사진이 붙은 공지도 있어요.' },
+
+  { state: { ...NOTICES, confirmed: true }, ...tabTap('settings', '"설정"을'), title: '설정', desc: '근무 요일과 알림을 정해요. 들어가 볼게요.' },
+  { state: SETTINGS, target: 'workdays', title: '근무 요일', desc: '근무 요일을 정하면 쉬는 날 임박하는 상품도 그 전 출근일에 미리 "오늘 뺄 상품"으로 보여줘요.' },
+  { state: SETTINGS, target: 'notify', title: '알림', desc: '근무일 아침, 정한 시각에 오늘 할 일을 알려주고, 필독 공지가 올라오면 바로 알려줘요. 이제 초대코드로 진짜 매장에 들어가 볼까요?' },
 ]
 
 const OWNER_STEPS: DemoStep[] = [
@@ -58,10 +73,20 @@ const OWNER_STEPS: DemoStep[] = [
     tap: { target: 'date-input', label: '날짜 칸을 눌러 보세요' } },
   { state: { view: 'process', picked: true, dateFilled: true }, target: 'submit', title: '처리 완료', desc: '누가 언제 처리했는지 기록에 남아요.',
     tap: { target: 'submit', label: '"처리 완료"를 눌러 보세요' } },
-  { state: DONE, target: 'shelves', title: '매대', desc: '"봉지라면"처럼 매대를 만들고 A~D 구역으로 나눠요. 매대마다 담당 직원과 임박 기준일(예: 3일 전)을 정해요.' },
-  { state: DONE, target: 'tab-shelf', title: '매대 만들기 · 상품 등록', desc: '여기서 새 매대를 만들고, 상품 이름과 가장 빠른 날짜 6자리로 등록해요.' },
-  { state: DONE, target: 'tab-notices', title: '공지', desc: '꼭 알아야 할 내용은 필독으로 올리세요. 사진도 붙일 수 있고, 직원 중 누가 확인했는지 볼 수 있어요.' },
-  { state: DONE, target: 'manage', title: '매장 관리', desc: '초대코드 확인, 직원 입장 승인, 매대별 임박 현황, 처리 기록을 여기서 봐요. 이제 진짜 매장을 만들어 볼까요?' },
+
+  { state: DONE, ...tabTap('shelf', '"매대"를'), title: '매대', desc: '매대를 만들고 상품을 관리해요. 들어가 볼게요.' },
+  { state: SHELF, target: 'shelf-head', title: '매대마다 담당 · 기준', desc: '"봉지라면"처럼 매대를 만들고, 설정에서 담당 직원과 임박 기준일(예: 3일 전)을 정해요. 담당 직원 홈에 그 매대 상품이 떠요.' },
+  { state: SHELF, target: 'shelf-list', title: '구역별 상품', desc: 'A~D처럼 구역을 나누고("+"로 추가), 구역별로 상품을 봐요. 빨간 글씨는 임박한 상품이에요.' },
+  { state: SHELF, target: 'shelf-tools', title: '찾기 · 정렬', desc: '상품 이름으로 찾고, 유통기한이 빠른 순이나 등록한 순으로 정렬해요.' },
+  { state: SHELF, target: 'shelf-register', title: '상품 등록', desc: '상품 이름과 가장 빠른 날짜 6자리로 등록해요. 포장의 날짜를 카메라로 찍으면 자동으로 읽어요.' },
+
+  { state: SHELF, ...tabTap('notices', '"공지"를'), title: '공지', desc: '직원에게 알릴 내용을 올려요. 들어가 볼게요.' },
+  { state: NOTICES, target: 'notice-write', title: '공지 작성', desc: '꼭 알아야 할 내용은 필독으로 올리세요. 사진도 4장까지 붙일 수 있고, 알림을 켠 직원에게 바로 알림이 가요.' },
+  { state: NOTICES, target: 'notice-list', title: '누가 확인했나', desc: '필독 공지마다 직원 중 몇 명이 확인했는지, 아직 안 본 사람이 몇 명인지 보여요.' },
+
+  { state: NOTICES, ...tabTap('settings', '"설정"을'), title: '설정', desc: '매장 관리와 알림을 정해요. 들어가 볼게요.' },
+  { state: SETTINGS, target: 'store-card', title: '매장 관리', desc: '초대코드 확인, 직원 입장 승인, 매대별 임박 현황, 처리 기록을 "매장 관리"에서 봐요.' },
+  { state: SETTINGS, target: 'notify', title: '알림', desc: '매일 아침 정한 시각에 오늘 매장에서 뺄 상품 수를 알려줘요. 이제 진짜 매장을 만들어 볼까요?' },
 ]
 
 export default function Demo() {
@@ -86,6 +111,8 @@ export default function Demo() {
     navigate(hasStore ? '/' : role === 'owner' ? '/store/new' : '/join', { replace: true })
   }, [navigate, fromSettings, hasStore, role])
 
+  const activeTab = demo.view === 'shelf' || demo.view === 'notices' || demo.view === 'settings' ? `/${demo.view}` : '/'
+
   if (loading) return <PageLoading />
   if (!session) return <Navigate to="/login" replace />
 
@@ -95,10 +122,14 @@ export default function Demo() {
         <span><b>체험 매장</b> · 예시 화면이라 저장되지 않아요</span>
         <button type="button" onClick={finish}>나가기</button>
       </div>
-      {demo.view === 'home' ? <DemoHome role={role} processed={!!demo.processed} /> : <DemoProcess state={demo} />}
+      {demo.view === 'home' && <DemoHome role={role} processed={!!demo.processed} />}
+      {demo.view === 'process' && <DemoProcess state={demo} />}
+      {demo.view === 'shelf' && <DemoShelf role={role} />}
+      {demo.view === 'notices' && <DemoNotices role={role} confirmed={!!demo.confirmed} />}
+      {demo.view === 'settings' && <DemoSettings role={role} />}
       <nav className="tabbar" aria-label="하단 메뉴 (예시)">
         {tabs.map((t) => (
-          <span key={t.to} className={`tab${t.to === '/' ? ' active' : ''}`} data-tour={`tab-${t.to === '/' ? 'home' : t.to.slice(1)}`}>
+          <span key={t.to} className={`tab${t.to === activeTab ? ' active' : ''}`} data-tour={`tab-${t.to === '/' ? 'home' : t.to.slice(1)}`}>
             <span className="tab-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {t.icon}
@@ -177,7 +208,7 @@ function DemoHome({ role, processed }: { role: Role; processed: boolean }) {
 
       <section className="home-section" data-tour="today">
         <SectionHeader icon="box" title={<>오늘 뺄 상품 <span className="count">{items.length}</span></>}
-          right={<span className="link-sub" data-tour="history"><Icon name="history" size={16} /> 히스토리</span>} />
+          right={<span className="link-sub"><Icon name="history" size={16} /> 히스토리</span>} />
         <div className="card card-list">
           {items.map((it, i) => (
             <button key={it.name} type="button" tabIndex={-1} className="product-row imminent" data-tour={i === 0 && !processed ? 'today-first' : undefined}>
@@ -280,6 +311,162 @@ function DemoProcess({ state }: { state: DemoState }) {
       <button type="button" tabIndex={-1} className="btn btn-primary btn-block" data-tour="submit" disabled={!state.picked || !state.dateFilled}>
         {state.picked ? '처리 완료' : '먼저 처리 방법을 골라 주세요'}
       </button>
+    </main>
+  )
+}
+
+function DemoShelf({ role }: { role: Role }) {
+  const { today } = useSample()
+  const isOwner = role === 'owner'
+  const rows = [
+    { zone: 'A', name: '신라면', date: addDays(today, 18) },
+    { zone: 'C', name: '너구리', date: addDays(today, 3), imminent: true },
+    { zone: 'A', name: '짜파게티', date: addDays(today, 25) },
+    { zone: 'B', name: '안성탕면', date: addDays(today, 8) },
+    { zone: 'D', name: '진라면 매운맛', date: null },
+  ]
+  return (
+    <main className="page">
+      <span className="back">← 매대</span>
+      <div className="row" data-tour="shelf-head">
+        <div>
+          <h1 className="page-title">봉지라면</h1>
+          <p className="page-sub">담당 {isOwner ? '김알바' : '나'} · 임박 기준 3일</p>
+        </div>
+        {isOwner && <span className="btn btn-ghost btn-sm">설정</span>}
+      </div>
+
+      <div className="stack" data-tour="shelf-list">
+        <div className="segmented">
+          <button type="button" tabIndex={-1} className="on">전체</button>
+          {['A', 'B', 'C', 'D'].map((z) => <button key={z} type="button" tabIndex={-1}>{z}</button>)}
+          {isOwner && <button type="button" tabIndex={-1} className="segmented-add">+ E</button>}
+        </div>
+        <section className="card card-list">
+          {rows.map((p) => (
+            <div key={p.name} className={`product-row${p.imminent ? ' imminent' : ''}${p.date ? '' : ' soldout'}`}>
+              <span className="zone-chip">{p.zone}</span>
+              <span className="product-name">{p.name}</span>
+              {p.date ? (
+                <span className="product-date"><span>{formatShort(p.date)}</span><span className="dday">{ddayLabel(p.date, today)}</span></span>
+              ) : (
+                <span className="product-date muted">재고 없음</span>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <div className="list-tools" data-tour="shelf-tools">
+        <label className="search">
+          <Icon name="search" size={18} />
+          <input className="input" type="search" placeholder="상품 이름으로 찾기" tabIndex={-1} readOnly />
+        </label>
+        <div className="sort-toggle">
+          <button type="button" tabIndex={-1} className="on">기한순</button>
+          <button type="button" tabIndex={-1}>등록순</button>
+        </div>
+      </div>
+
+      <span className="btn btn-primary btn-block" data-tour="shelf-register">+ 상품 등록</span>
+    </main>
+  )
+}
+
+function DemoNotices({ role, confirmed }: { role: Role; confirmed: boolean }) {
+  const isOwner = role === 'owner'
+  const { today } = useSample()
+  const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
+  const required = { title: '금요일 라면 재고 정리', body: '금요일 마감 때 라면 매대 뒤쪽 재고를 앞으로 당겨 주세요. 유통기한 빠른 것부터 앞에!' }
+  const showRequired = !isOwner && !confirmed
+  return (
+    <main className="page">
+      <div className="row">
+        <h1 className="page-title">공지</h1>
+        {isOwner && <span className="btn btn-primary btn-sm" data-tour="notice-write">+ 공지 작성</span>}
+      </div>
+
+      {showRequired && (
+        <section className="card notice-required stack" data-tour="notice-required">
+          <div className="row">
+            <span className="badge badge-danger">필독</span>
+            <span className="list-meta">{md(today)} · 점주</span>
+          </div>
+          <h2 className="notice-title">{required.title}</h2>
+          <p className="notice-body">{required.body}</p>
+          <button type="button" tabIndex={-1} className="btn btn-primary btn-block" data-tour="notice-confirm">확인했어요</button>
+          <p className="hint center">확인 1/3명</p>
+        </section>
+      )}
+
+      <section className="card card-list" data-tour="notice-list">
+        {!showRequired && (
+          <div className="notice-row">
+            <div className="row"><span className="list-name"><span className="badge badge-danger">필독</span> {required.title}</span><span className="chevron" aria-hidden="true">›</span></div>
+            <p className="list-meta">{md(today)} · {isOwner ? <>확인 2/3명<span className="text-warn"> · 미확인 1명</span></> : '확인함'}</p>
+          </div>
+        )}
+        <div className="notice-row">
+          <div className="row"><span className="list-name">새 할인 스티커 위치</span><span className="chevron" aria-hidden="true">›</span></div>
+          <p className="list-meta">{md(addDays(today, -3))} · 📷 2장</p>
+        </div>
+        <div className="notice-row">
+          <div className="row"><span className="list-name"><span className="badge badge-danger">필독</span> 12월 근무표</span><span className="chevron" aria-hidden="true">›</span></div>
+          <p className="list-meta">{md(addDays(today, -6))} · {isOwner ? '확인 3/3명' : '확인함'}</p>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function DemoSettings({ role }: { role: Role }) {
+  const isOwner = role === 'owner'
+  const on = [3, 5, 0] // 수·금·일 출근
+  const days = [1, 2, 3, 4, 5, 6, 0]
+  return (
+    <main className="page">
+      <h1 className="page-title">설정</h1>
+      <section className="card stack" data-tour="store-card">
+        <div className="row">
+          <div>
+            <p className="muted">이 매장에서 {isOwner ? '점주' : '직원'}</p>
+            <p className="list-name" style={{ fontSize: 'var(--text-lg)' }}>○○마트 ○○점</p>
+          </div>
+          {isOwner && <span className="btn btn-primary btn-sm">매장 관리</span>}
+        </div>
+        {!isOwner && (
+          <div className="stack" data-tour="workdays">
+            <div>
+              <p className="label">이 매장 근무 요일</p>
+              <p className="hint">출근일 기준으로 "오늘 뺄 상품"을 미리 챙겨드려요</p>
+            </div>
+            <div className="chips">
+              {days.map((d) => (
+                <button key={d} type="button" tabIndex={-1} className={`chip${on.includes(d) ? ' on' : ''}`}>{WEEK[d]}</button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="card stack" data-tour="notify">
+        <h2 className="section-title">알림</h2>
+        <div className="check-card on">
+          <span className="check-box" aria-hidden="true">✓</span>
+          <span>
+            <span className="check-title">근무일 아침 알림</span>
+            <span className="check-desc">오늘 뺄 상품·기간 지난 상품·안 읽은 필독 공지가 있을 때만 와요</span>
+          </span>
+        </div>
+        <div className="field">
+          <span className="label">알림 시각</span>
+          <div className="input mock-input">오전 8:00</div>
+        </div>
+        <div className="check-card on">
+          <span className="check-box" aria-hidden="true">✓</span>
+          <span><span className="check-title">필독 공지 알림</span><span className="check-desc">필독 공지가 올라오면 바로 와요</span></span>
+        </div>
+      </section>
     </main>
   )
 }
