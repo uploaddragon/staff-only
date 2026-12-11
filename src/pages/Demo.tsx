@@ -16,33 +16,52 @@ import { ProgressRing, Stat } from './Home'
  * /demo?role=owner|staff (설정의 "화면 안내 다시 보기"는 &from=settings)
  */
 type Role = 'owner' | 'staff'
-type View = 'home' | 'process'
-type DemoStep = Omit<TourStep, 'onEnter'> & { view: View }
+/** 체험 화면 상태: 단계마다 정해 두고, 이전·다음으로 오가도 화면이 맞게 바뀌어요 */
+type DemoState = {
+  view: 'home' | 'process'
+  picked?: boolean // "빼두기 완료"를 골랐나
+  dateFilled?: boolean // 다음 날짜를 넣었나
+  processed?: boolean // 처리 완료했나 (홈에서 신라면이 빠지고 완료 알림)
+}
+type DemoStep = Omit<TourStep, 'onEnter'> & { state: DemoState }
+
+const HOME: DemoState = { view: 'home' }
+const DONE: DemoState = { view: 'home', processed: true }
 
 const WEEK = '일월화수목금토'
 const shortDay = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}(${WEEK[weekdayOf(iso)]})`
 
 const STAFF_STEPS: DemoStep[] = [
-  { view: 'home', target: 'summary', title: '오늘 할 일 한눈에', desc: '출근하면 여기부터 봐요. 오늘 뺄 상품, 기간 지난 상품, 아직 확인 안 한 필독 공지 수예요. 동그라미는 처리한 만큼 채워져요.' },
-  { view: 'home', target: 'today', title: '오늘 뺄 상품', desc: '내가 맡은 매대에서 다음 출근 전에 임박하는 상품만 모아 보여줘요. 하나를 눌러 볼게요.' },
-  { view: 'process', target: 'actions', title: '어떻게 처리했나요?', desc: '할인 스티커를 붙여 뺐으면 "빼두기 완료", 빼기 전에 다 팔렸으면 "판매 완료"를 골라요.' },
-  { view: 'process', target: 'date', title: '남은 것 중 가장 빠른 날짜', desc: '매대에 남은 상품 중 가장 빠른 유통기한을 6자리로 넣어요. 261215처럼요. 다 떨어졌으면 "재고 없음"을 눌러요.' },
-  { view: 'process', target: 'submit', title: '처리 완료!', desc: '이걸로 끝이에요. 15초면 돼요. 잘못 눌렀으면 홈에 뜨는 "되돌리기"로 바로 취소할 수 있어요.' },
-  { view: 'home', target: 'history', title: '처리 히스토리', desc: '누가 언제 어떤 상품을 처리했는지 남아서 인수인계가 쉬워요.' },
-  { view: 'home', target: 'tab-shelf', title: '매대', desc: '담당 매대의 상품과 날짜를 전부 보고, 새로 들어온 상품을 등록해요.' },
-  { view: 'home', target: 'tab-notices', title: '공지', desc: '필독 공지는 "확인했어요"를 누를 때까지 홈 위쪽에 남아요.' },
-  { view: 'home', target: 'tab-settings', title: '근무 요일', desc: '설정에서 근무 요일을 정하면, 쉬는 날 임박하는 상품도 그 전 출근일에 미리 보여줘요. 이제 초대코드로 진짜 매장에 들어가 볼까요?' },
+  { state: HOME, target: 'summary', title: '오늘 할 일 한눈에', desc: '출근하면 여기부터 봐요. 오늘 뺄 상품, 기간 지난 상품, 아직 확인 안 한 필독 공지 수예요. 동그라미는 처리한 만큼 채워져요.' },
+  { state: HOME, target: 'today', title: '오늘 뺄 상품', desc: '내가 맡은 매대에서 다음 출근 전에 임박하는 상품만 모아 보여줘요.',
+    tap: { target: 'today-first', label: '신라면을 눌러 보세요' } },
+  { state: { view: 'process' }, target: 'actions', title: '어떻게 처리했나요?', desc: '할인 스티커를 붙여 뺐으면 "빼두기 완료", 빼기 전에 다 팔렸으면 "판매 완료"를 골라요.',
+    tap: { target: 'action-pull', label: '"빼두기 완료"를 눌러 보세요' } },
+  { state: { view: 'process', picked: true }, target: 'date', title: '남은 것 중 가장 빠른 날짜', desc: '매대에 남은 상품 중 가장 빠른 유통기한을 6자리로 넣어요. 카메라로 포장을 찍어도 돼요. 다 떨어졌으면 "재고 없음"을 눌러요.',
+    tap: { target: 'date-input', label: '날짜 칸을 눌러 보세요' } },
+  { state: { view: 'process', picked: true, dateFilled: true }, target: 'submit', title: '처리 완료!', desc: '이걸로 끝이에요. 15초면 돼요.',
+    tap: { target: 'submit', label: '"처리 완료"를 눌러 보세요' } },
+  { state: DONE, target: 'done-toast', title: '처리했어요', desc: '오늘 처리한 개수가 올라가고 목록에서 빠져요. 잘못 눌렀으면 "되돌리기"로 바로 취소할 수 있어요.' },
+  { state: DONE, target: 'history', title: '처리 히스토리', desc: '누가 언제 어떤 상품을 처리했는지 남아서 인수인계가 쉬워요.' },
+  { state: DONE, target: 'tab-shelf', title: '매대', desc: '담당 매대의 상품과 날짜를 전부 보고, 이름으로 찾고, 새로 들어온 상품을 등록해요.' },
+  { state: DONE, target: 'tab-notices', title: '공지', desc: '필독 공지는 "확인했어요"를 누를 때까지 홈 위쪽에 남아요. 알림을 켜 두면 올라오자마자 알려줘요.' },
+  { state: DONE, target: 'tab-settings', title: '근무 요일 · 알림', desc: '설정에서 근무 요일을 정하면 쉬는 날 임박하는 상품도 그 전 출근일에 미리 보여주고, 근무일 아침에 알림도 보내요. 이제 초대코드로 진짜 매장에 들어가 볼까요?' },
 ]
 
 const OWNER_STEPS: DemoStep[] = [
-  { view: 'home', target: 'summary', title: '오늘 매장 현황', desc: '모든 매대에서 오늘 뺄 상품, 기간 지난 상품, 직원 입장 요청 수예요.' },
-  { view: 'home', target: 'today', title: '오늘 뺄 상품', desc: '담당 직원 홈에도 똑같이 떠요. 점주도 눌러서 바로 처리할 수 있어요. 하나를 눌러 볼게요.' },
-  { view: 'process', target: 'actions', title: '처리 방법 고르기', desc: '"빼두기 완료"(할인 스티커 붙여 뺌) 또는 "판매 완료"(빼기 전에 다 팔림). 기간이 지난 상품이면 "폐기"도 고를 수 있어요.' },
-  { view: 'process', target: 'date', title: '다음 날짜 6자리', desc: '남은 상품 중 가장 빠른 유통기한을 넣으면, 그 날짜가 다가올 때 다시 알려줘요.' },
-  { view: 'home', target: 'shelves', title: '매대', desc: '"봉지라면"처럼 매대를 만들고 A~D 구역으로 나눠요. 매대마다 담당 직원과 임박 기준일(예: 3일 전)을 정해요.' },
-  { view: 'home', target: 'tab-shelf', title: '매대 만들기 · 상품 등록', desc: '여기서 새 매대를 만들고, 상품 이름과 가장 빠른 날짜 6자리로 등록해요.' },
-  { view: 'home', target: 'tab-notices', title: '공지', desc: '꼭 알아야 할 내용은 필독으로 올리세요. 직원 중 누가 확인했는지 볼 수 있어요.' },
-  { view: 'home', target: 'manage', title: '매장 관리', desc: '초대코드 확인, 직원 입장 승인, 매대별 임박 현황, 처리 기록을 여기서 봐요. 이제 진짜 매장을 만들어 볼까요?' },
+  { state: HOME, target: 'summary', title: '오늘 매장 현황', desc: '모든 매대에서 오늘 뺄 상품, 기간 지난 상품, 직원 입장 요청 수예요.' },
+  { state: HOME, target: 'today', title: '오늘 뺄 상품', desc: '담당 직원 홈에도 똑같이 떠요. 점주도 바로 처리할 수 있어요.',
+    tap: { target: 'today-first', label: '신라면을 눌러 보세요' } },
+  { state: { view: 'process' }, target: 'actions', title: '처리 방법 고르기', desc: '"빼두기 완료"(할인 스티커 붙여 뺌) 또는 "판매 완료"(빼기 전에 다 팔림). 기간이 지난 상품이면 "폐기"도 고를 수 있어요.',
+    tap: { target: 'action-pull', label: '"빼두기 완료"를 눌러 보세요' } },
+  { state: { view: 'process', picked: true }, target: 'date', title: '다음 날짜 6자리', desc: '남은 상품 중 가장 빠른 유통기한을 넣으면, 그 날짜가 다가올 때 다시 목록에 올라와요. 카메라로 포장을 찍어도 돼요.',
+    tap: { target: 'date-input', label: '날짜 칸을 눌러 보세요' } },
+  { state: { view: 'process', picked: true, dateFilled: true }, target: 'submit', title: '처리 완료', desc: '누가 언제 처리했는지 기록에 남아요.',
+    tap: { target: 'submit', label: '"처리 완료"를 눌러 보세요' } },
+  { state: DONE, target: 'shelves', title: '매대', desc: '"봉지라면"처럼 매대를 만들고 A~D 구역으로 나눠요. 매대마다 담당 직원과 임박 기준일(예: 3일 전)을 정해요.' },
+  { state: DONE, target: 'tab-shelf', title: '매대 만들기 · 상품 등록', desc: '여기서 새 매대를 만들고, 상품 이름과 가장 빠른 날짜 6자리로 등록해요.' },
+  { state: DONE, target: 'tab-notices', title: '공지', desc: '꼭 알아야 할 내용은 필독으로 올리세요. 사진도 붙일 수 있고, 직원 중 누가 확인했는지 볼 수 있어요.' },
+  { state: DONE, target: 'manage', title: '매장 관리', desc: '초대코드 확인, 직원 입장 승인, 매대별 임박 현황, 처리 기록을 여기서 봐요. 이제 진짜 매장을 만들어 볼까요?' },
 ]
 
 export default function Demo() {
@@ -50,13 +69,13 @@ export default function Demo() {
   const [params] = useSearchParams()
   const { session, loading, profile } = useAuth()
   const { memberships } = useStore()
-  const [view, setView] = useState<View>('home')
+  const [demo, setDemo] = useState<DemoState>(HOME)
   const param = params.get('role')
   const role: Role = param === 'owner' || param === 'staff' ? param : profile?.user_type === 'owner' ? 'owner' : 'staff'
   const fromSettings = params.get('from') === 'settings'
 
   const steps: TourStep[] = useMemo(
-    () => (role === 'owner' ? OWNER_STEPS : STAFF_STEPS).map(({ view: v, ...s }) => ({ ...s, onEnter: () => setView(v) })),
+    () => (role === 'owner' ? OWNER_STEPS : STAFF_STEPS).map(({ state, ...s }) => ({ ...s, onEnter: () => setDemo(state) })),
     [role],
   )
 
@@ -76,7 +95,7 @@ export default function Demo() {
         <span><b>체험 매장</b> · 예시 화면이라 저장되지 않아요</span>
         <button type="button" onClick={finish}>나가기</button>
       </div>
-      {view === 'home' ? <DemoHome role={role} onOpen={() => setView('process')} /> : <DemoProcess onBack={() => setView('home')} />}
+      {demo.view === 'home' ? <DemoHome role={role} processed={!!demo.processed} /> : <DemoProcess state={demo} />}
       <nav className="tabbar" aria-label="하단 메뉴 (예시)">
         {tabs.map((t) => (
           <span key={t.to} className={`tab${t.to === '/' ? ' active' : ''}`} data-tour={`tab-${t.to === '/' ? 'home' : t.to.slice(1)}`}>
@@ -107,9 +126,10 @@ function useSample() {
   }
 }
 
-function DemoHome({ role, onOpen }: { role: Role; onOpen: () => void }) {
+function DemoHome({ role, processed }: { role: Role; processed: boolean }) {
   const { profile } = useAuth()
-  const { today, items, upcoming } = useSample()
+  const { today, items: all, upcoming } = useSample()
+  const items = processed ? all.slice(1) : all // 처리하면 신라면이 목록에서 빠져요
   const isOwner = role === 'owner'
   const name = profile?.display_name ?? (isOwner ? '점주' : '알바')
 
@@ -125,7 +145,7 @@ function DemoHome({ role, onOpen }: { role: Role; onOpen: () => void }) {
         <h1 className="hero-title">{name}님, 안녕하세요</h1>
         <div className="store-switcher store-switcher-hero"><select disabled><option>○○마트 ○○점 · {isOwner ? '점주' : '직원'}</option></select></div>
         <div className="hero-summary" data-tour="summary">
-          <ProgressRing done={1} total={3} loaded />
+          <ProgressRing done={processed ? 2 : 1} total={3} loaded />
           <div className="hero-stats">
             <Stat label="오늘 뺄 상품" value={items.length} />
             <Stat label="기간 지남" value={0} />
@@ -136,6 +156,14 @@ function DemoHome({ role, onOpen }: { role: Role; onOpen: () => void }) {
           {isOwner ? '모든 매대에서 오늘까지 임박한 상품이에요' : `다음 근무 ${shortDay(addDays(today, 2))} 전에 임박하는 상품까지 챙겼어요`}
         </p>
       </header>
+
+      {processed && (
+        <div className="toast toast-success" role="status" data-tour="done-toast">
+          <span className="toast-check" aria-hidden="true"><Icon name="check" size={18} /></span>
+          <span className="toast-text">{all[0].name} 처리 완료 · 오늘 2개째</span>
+          <span className="toast-action">되돌리기</span>
+        </div>
+      )}
 
       {!isOwner && (
         <div className="banner banner-required">
@@ -151,8 +179,8 @@ function DemoHome({ role, onOpen }: { role: Role; onOpen: () => void }) {
         <SectionHeader icon="box" title={<>오늘 뺄 상품 <span className="count">{items.length}</span></>}
           right={<span className="link-sub" data-tour="history"><Icon name="history" size={16} /> 히스토리</span>} />
         <div className="card card-list">
-          {items.map((it) => (
-            <button key={it.name} type="button" className="product-row imminent" onClick={onOpen}>
+          {items.map((it, i) => (
+            <button key={it.name} type="button" tabIndex={-1} className="product-row imminent" data-tour={i === 0 && !processed ? 'today-first' : undefined}>
               <span className="zone-chip">{it.zone}</span>
               <span className="product-name">{it.name}</span>
               <span className="product-date"><span>{formatShort(it.date)}</span><span className="dday">{ddayLabel(it.date, today)}</span></span>
@@ -204,12 +232,12 @@ function DemoHome({ role, onOpen }: { role: Role; onOpen: () => void }) {
   )
 }
 
-function DemoProcess({ onBack }: { onBack: () => void }) {
+function DemoProcess({ state }: { state: DemoState }) {
   const { today, items } = useSample()
   const it = items[0]
   return (
     <main className="page">
-      <button type="button" className="back back-button" onClick={onBack}>← 홈</button>
+      <span className="back">← 홈</span>
       <section className="card stack">
         <p className="muted">봉지라면 · {it.zone} 구역</p>
         <h1 className="page-title">{it.name}</h1>
@@ -226,8 +254,8 @@ function DemoProcess({ onBack }: { onBack: () => void }) {
       </section>
 
       <div className="action-row" data-tour="actions">
-        <div className="check-card on">
-          <span className="check-box" aria-hidden="true">✓</span>
+        <div className={`check-card${state.picked ? ' on' : ''}`} data-tour="action-pull">
+          <span className="check-box" aria-hidden="true">{state.picked ? '✓' : ''}</span>
           <span><span className="check-title">빼두기 완료</span><span className="check-desc">할인 스티커 붙여 뺐어요</span></span>
         </div>
         <div className="check-card">
@@ -243,11 +271,15 @@ function DemoProcess({ onBack }: { onBack: () => void }) {
         </div>
         <div className="field">
           <span className="label">남은 상품 중 가장 빠른 유통기한</span>
-          <div className="input input-date mock-input">{formatShort(addDays(today, 18)).replace(/\./g, '')}</div>
+          <div className="input input-date mock-input" data-tour="date-input">
+            {state.dateFilled ? formatShort(addDays(today, 18)).replace(/\./g, '') : <span className="muted">YYMMDD</span>}
+          </div>
         </div>
       </section>
 
-      <button type="button" tabIndex={-1} className="btn btn-primary btn-block" data-tour="submit">처리 완료</button>
+      <button type="button" tabIndex={-1} className="btn btn-primary btn-block" data-tour="submit" disabled={!state.picked || !state.dateFilled}>
+        {state.picked ? '처리 완료' : '먼저 처리 방법을 골라 주세요'}
+      </button>
     </main>
   )
 }
